@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Subredes IP</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+        }
+        .container {
+            background-color: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+        .error {
+            color: #e74c3c;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+        .result-section {
+            display: none;
+            margin-top: 30px;
+        }
+        .info {
+            background-color: #e8f4fd;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        .help-text {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Calculadora de Subredes IP</h1>
+    
+    <div class="container">
+        <div class="input-group">
+            <label for="ip">Dirección IP de Red:</label>
+            <input type="text" id="ip" placeholder="Ej: 192.168.1.0" value="192.168.1.0">
+            <div class="help-text">Ingresa la dirección de red (generalmente termina en .0)</div>
+        </div>
+        
+        <div class="input-group">
+            <label for="mask">Máscara de Subred:</label>
+            <select id="mask">
+                <option value="24">255.255.255.0 (/24) - 256 IPs</option>
+                <option value="25">255.255.255.128 (/25) - 128 IPs</option>
+                <option value="26">255.255.255.192 (/26) - 64 IPs</option>
+                <option value="27">255.255.255.224 (/27) - 32 IPs</option>
+                <option value="28">255.255.255.240 (/28) - 16 IPs</option>
+                <option value="29">255.255.255.248 (/29) - 8 IPs</option>
+                <option value="30">255.255.255.252 (/30) - 4 IPs</option>
+                <option value="23">255.255.254.0 (/23) - 512 IPs</option>
+                <option value="22">255.255.252.0 (/22) - 1024 IPs</option>
+                <option value="21">255.255.248.0 (/21) - 2048 IPs</option>
+                <option value="20">255.255.240.0 (/20) - 4096 IPs</option>
+                <option value="19">255.255.224.0 (/19) - 8192 IPs</option>
+                <option value="18">255.255.192.0 (/18) - 16384 IPs</option>
+                <option value="17">255.255.128.0 (/17) - 32768 IPs</option>
+                <option value="16">255.255.0.0 (/16) - 65536 IPs</option>
+            </select>
+            <div class="help-text">Selecciona la máscara de subred de la red original</div>
+        </div>
+        
+        <div class="input-group">
+            <label for="subnets">Número de Subredes Necesarias:</label>
+            <input type="number" id="subnets" placeholder="Ej: 4" min="1" max="256" value="4">
+            <div class="help-text">Cantidad de subredes que deseas crear (1-256)</div>
+        </div>
+        
+        <button id="calculate">Calcular Subredes</button>
+        
+        <div id="error" class="error"></div>
+    </div>
+    
+    <div id="result-section" class="result-section">
+        <div class="info">
+            <h3>Información de la Red Original</h3>
+            <p id="original-info"></p>
+        </div>
+        
+        <h2>Tabla de Subredes Calculadas</h2>
+        <table id="subnet-table">
+            <thead>
+                <tr>
+                    <th>Subred #</th>
+                    <th>Dirección de Red</th>
+                    <th>Primera IP Útil</th>
+                    <th>Última IP Útil</th>
+                    <th>Dirección de Broadcast</th>
+                    <th>Máscara</th>
+                    <th>Hosts Disponibles</th>
+                </tr>
+            </thead>
+            <tbody id="subnet-body">
+                <!-- Las filas se generarán dinámicamente -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        document.getElementById('calculate').addEventListener('click', function() {
+            // Obtener valores de entrada
+            const ip = document.getElementById('ip').value.trim();
+            const cidr = parseInt(document.getElementById('mask').value);
+            const numSubnets = parseInt(document.getElementById('subnets').value);
+            
+            // Limpiar mensajes de error anteriores
+            document.getElementById('error').textContent = '';
+            
+            // Validar entrada
+            if (!isValidIP(ip)) {
+                document.getElementById('error').textContent = 'La dirección IP no es válida.';
+                return;
+            }
+            
+            if (isNaN(cidr) || cidr < 1 || cidr > 32) {
+                document.getElementById('error').textContent = 'La máscara de subred no es válida.';
+                return;
+            }
+            
+            if (isNaN(numSubnets) || numSubnets < 1 || numSubnets > 256) {
+                document.getElementById('error').textContent = 'El número de subredes debe estar entre 1 y 256.';
+                return;
+            }
+            
+            // Calcular y mostrar resultados
+            const result = calculateSubnets(ip, cidr, numSubnets);
+            if (result.error) {
+                document.getElementById('error').textContent = result.error;
+                return;
+            }
+            
+            displayResults(result);
+        });
+        
+        // Función para validar dirección IP
+        function isValidIP(ip) {
+            const ipRegex = /^(\d{1,3}\.){3}\d{1,3}$/;
+            if (!ipRegex.test(ip)) return false;
+            
+            const parts = ip.split('.');
+            for (let part of parts) {
+                const num = parseInt(part);
+                if (isNaN(num) || num < 0 || num > 255) return false;
+            }
+            
+            return true;
+        }
+        
+        // Función para calcular subredes
+        function calculateSubnets(ip, cidr, numSubnets) {
+            // Convertir IP a número
+            const ipParts = ip.split('.').map(Number);
+            const ipNumber = (ipParts[0] << 24) | (ipParts[1] << 16) | (ipParts[2] << 8) | ipParts[3];
+            
+            // Calcular máscara de red
+            const mask = (0xFFFFFFFF << (32 - cidr)) >>> 0;
+            
+            // Dirección de red
+            const networkAddress = ipNumber & mask;
+            
+            // Calcular número de bits necesarios para las subredes
+            const bitsNeeded = Math.ceil(Math.log2(numSubnets));
+            
+            // Verificar si hay suficientes bits disponibles
+            if (cidr + bitsNeeded > 32) {
+                return { error: 'No hay suficientes bits disponibles para crear ' + numSubnets + ' subredes. Reduce el número de subredes o usa una máscara más grande.' };
+            }
+            
+            // Nueva máscara para subredes
+            const newCidr = cidr + bitsNeeded;
+            const newMask = (0xFFFFFFFF << (32 - newCidr)) >>> 0;
+            
+            // Calcular tamaño de cada subred
+            const subnetSize = Math.pow(2, 32 - newCidr);
+            
+            // Información de la red original
+            const originalInfo = {
+                network: formatIP(networkAddress),
+                mask: formatIP(mask),
+                cidr: cidr,
+                totalHosts: Math.pow(2, 32 - cidr) - 2,
+                usableHosts: Math.pow(2, 32 - cidr) - 2
+            };
+            
+            // Generar información de cada subred
+            const subnets = [];
+            for (let i = 0; i < numSubnets; i++) {
+                const subnetAddress = networkAddress + (i * subnetSize);
+                const broadcastAddress = subnetAddress + subnetSize - 1;
+                const firstUsable = subnetAddress + 1;
+                const lastUsable = broadcastAddress - 1;
+                const hostsAvailable = subnetSize - 2;
+                
+                // Solo agregar subred si no excede el rango de la red original
+                if (subnetAddress <= networkAddress + Math.pow(2, 32 - cidr) - 1) {
+                    subnets.push({
+                        subnet: i + 1,
+                        network: formatIP(subnetAddress),
+                        firstUsable: formatIP(firstUsable),
+                        lastUsable: formatIP(lastUsable),
+                        broadcast: formatIP(broadcastAddress),
+                        mask: formatIP(newMask),
+                        hosts: hostsAvailable
+                    });
+                }
+            }
+            
+            return {
+                original: originalInfo,
+                subnets: subnets,
+                newCidr: newCidr
+            };
+        }
+        
+        // Función para formatear IP a partir de un número
+        function formatIP(ipNumber) {
+            return [
+                (ipNumber >>> 24) & 0xFF,
+                (ipNumber >>> 16) & 0xFF,
+                (ipNumber >>> 8) & 0xFF,
+                ipNumber & 0xFF
+            ].join('.');
+        }
+        
+        // Función para mostrar resultados
+        function displayResults(result) {
+            // Mostrar información de la red original
+            const maskSelect = document.getElementById('mask');
+            const selectedOption = maskSelect.options[maskSelect.selectedIndex].text;
+            
+            document.getElementById('original-info').innerHTML = 
+                `<strong>Red:</strong> ${result.original.network}/${result.original.cidr}<br>
+                 <strong>Máscara:</strong> ${result.original.mask} (${selectedOption.split(' - ')[0]})<br>
+                 <strong>Total de IPs:</strong> ${result.original.totalHosts + 2}<br>
+                 <strong>Hosts utilizables:</strong> ${result.original.usableHosts}`;
+            
+            // Generar tabla de subredes
+            const tableBody = document.getElementById('subnet-body');
+            tableBody.innerHTML = '';
+            
+            result.subnets.forEach(subnet => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${subnet.subnet}</strong></td>
+                    <td>${subnet.network}/${result.newCidr}</td>
+                    <td>${subnet.firstUsable}</td>
+                    <td>${subnet.lastUsable}</td>
+                    <td>${subnet.broadcast}</td>
+                    <td>${subnet.mask}</td>
+                    <td>${subnet.hosts}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // Mostrar sección de resultados
+            document.getElementById('result-section').style.display = 'block';
+            
+            // Scroll suave a los resultados
+            document.getElementById('result-section').scrollIntoView({ 
+                behavior: 'smooth' 
+            });
+        }
+        
+        // Ejemplo de uso automático al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            // Puedes agregar aquí ejemplos pre-cargados si lo deseas
+        });
+    </script>
+</body>
+</html>
